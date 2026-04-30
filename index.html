@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>منصتي الخاصة للترجمة</title>
+
+<style>
+body {
+  font-family: Arial;
+  background: #f4f4f4;
+  text-align: center;
+}
+
+.container {
+  background: white;
+  padding: 20px;
+  margin: 50px auto;
+  width: 350px;
+  border-radius: 10px;
+  box-shadow: 0 0 10px #ccc;
+}
+
+input, select, button {
+  width: 100%;
+  padding: 10px;
+  margin-top: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+  <h2>🌍 منصتي الخاصة للترجمة</h2>
+
+  <input type="file" id="pdfFile" accept="application/pdf">
+
+  <select id="targetLang">
+    <option value="en">إنجليزي</option>
+    <option value="ar">عربي</option>
+    <option value="fr">فرنسي</option>
+  </select>
+
+  <button onclick="translatePDF()">ترجمة الملف</button>
+
+  <p id="status"></p>
+  <a id="downloadLink" style="display:none;"></a>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+
+<script>
+const API_KEY = "ta_58438c4dbef27facf692cae0f8a64c5ade8a9a46b20e3b71fb3cf31e33858c99";
+
+// ترجمة نص
+async function translateText(text, target) {
+  const res = await fetch("https://api.translateapi.ai/api/v1/translate/", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + API_KEY
+    },
+    body: JSON.stringify({
+      text: text,
+      target_language: target
+    })
+  });
+
+  const data = await res.json();
+  return data.translated_text;
+}
+
+// PDF
+async function translatePDF() {
+  const file = document.getElementById("pdfFile").files[0];
+  const target = document.getElementById("targetLang").value;
+  const status = document.getElementById("status");
+
+  if (!file) {
+    alert("اختار ملف PDF");
+    return;
+  }
+
+  status.innerText = "📖 قراءة الملف...";
+
+  const reader = new FileReader();
+  reader.readAsArrayBuffer(file);
+
+  reader.onload = async function () {
+    const pdf = await pdfjsLib.getDocument({data: reader.result}).promise;
+
+    let text = "";
+
+    for (let i = 1; i <= pdf.numPages; i++) {
+      let page = await pdf.getPage(i);
+      let content = await page.getTextContent();
+      let strings = content.items.map(item => item.str);
+      text += strings.join(" ") + "\n";
+    }
+
+    status.innerText = "🌍 ترجمة...";
+
+    const translated = await translateText(text, target);
+
+    status.innerText = "💾 تجهيز الملف...";
+
+    const blob = new Blob([translated], {type: "text/plain"});
+    const url = URL.createObjectURL(blob);
+
+    const link = document.getElementById("downloadLink");
+    link.href = url;
+    link.download = "translated.txt";
+    link.style.display = "block";
+    link.innerText = "⬇ تحميل الملف المترجم";
+
+    status.innerText = "✅ تم";
+  };
+}
+</script>
+
+</body>
+</html>
